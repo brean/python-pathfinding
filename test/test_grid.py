@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from pathfinding.core.diagonal_movement import DiagonalMovement
 from pathfinding.core.grid import Grid
@@ -79,6 +80,30 @@ def test_numpy():
     path, runs = finder.find_path(start, end, grid)
 
     assert grid.grid_str(path, start, end) == SIMPLE_WALKED[1:-1]
+
+
+@pytest.mark.parametrize('x,y', [(0, 0), (2, 0), (2, 2), (0, 2)])
+@pytest.mark.parametrize('horizontal_open', [True, False])
+@pytest.mark.parametrize('vertical_open', [True, False])
+def test_diagonal_obstacles(x, y, horizontal_open, vertical_open):
+    grid = Grid(3, 3)
+    start = grid.node(1, 1)
+    corner = grid.node(x, y)
+    grid.node(x, 1).walkable = horizontal_open
+    grid.node(1, y).walkable = vertical_open
+    blocked = (horizontal_open, vertical_open).count(False)
+
+    def can_step(mode):
+        return corner in grid.neighbors(start, mode)
+
+    assert not can_step(DiagonalMovement.never)
+    assert can_step(DiagonalMovement.only_when_no_obstacle) == (blocked == 0)
+    assert can_step(DiagonalMovement.if_at_most_one_obstacle) == (blocked <= 1)
+    assert can_step(DiagonalMovement.always)
+
+    # Even unrestricted diagonal movement needs a walkable destination.
+    corner.walkable = False
+    assert not can_step(DiagonalMovement.always)
 
 
 def test_include_non_walkables():

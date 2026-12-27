@@ -50,15 +50,19 @@ class Graph:
         return nodes
 
     def calc_cost(self, node_a, node_b, _weighted=False):
-        for edge in self.edges:
-            if edge[0].node_id == node_a.node_id and \
-                    edge[1].node_id == node_b.node_id:
-                return edge[2]
-            if self.bi_directional and \
-                    edge[1].node_id == node_a.node_id and \
-                    edge[0].node_id == node_b.node_id:
-                return edge[2]
-        raise RuntimeError('not connected')
+        """Return the cheapest edge that can be traversed from a to b."""
+        best = None
+        for source, target, cost in self.edges:
+            forward = (source.node_id == node_a.node_id and
+                       target.node_id == node_b.node_id)
+            reverse = (self.bi_directional and
+                       source.node_id == node_b.node_id and
+                       target.node_id == node_a.node_id)
+            if (forward or reverse) and (best is None or cost < best):
+                best = cost
+        if best is None:
+            raise RuntimeError('not connected')
+        return best
 
     def node(self, node_id):
         return self.nodes[node_id]

@@ -102,7 +102,7 @@ class Finder:
 
         :returns: True if we keep running and False if we run into a constraint
         """
-        if self.runs >= self.max_runs:
+        if 0 < self.max_runs <= self.runs:
             raise ExecutionRunsException(
                 '{} run into barrier of {} iterations without '
                 'finding the destination'.format(

@@ -108,6 +108,14 @@ def test_unreachable_only_when_no_obstacle():
     assert path == []
 
 
+@pytest.mark.parametrize('max_runs', [0, -1])
+def test_nonpositive_max_runs_allows_search(max_runs):
+    grid = Grid(width=3, height=1)
+    finder = AStarFinder(max_runs=max_runs)
+    path, _ = finder.find_path(grid.node(0, 0), grid.node(2, 0), grid)
+    assert path == [grid.node(x, 0) for x in range(3)]
+
+
 def test_max_runs():
     grid, start, end = grid_from_scenario(data[1])
     for find in finders:

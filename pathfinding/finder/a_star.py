@@ -1,4 +1,4 @@
-from .finder import BY_END, Finder, MAX_RUNS, TIME_LIMIT
+from .finder import BY_END, Finder, MAX_COST, MAX_RUNS, TIME_LIMIT
 from ..core.diagonal_movement import DiagonalMovement
 from ..core.heuristic import manhattan, octile
 from ..core.util import backtrace, bi_backtrace
@@ -12,7 +12,8 @@ class AStarFinder(Finder):
     def __init__(self, heuristic=None, weight=1,
                  diagonal_movement=DiagonalMovement.never,
                  time_limit=TIME_LIMIT,
-                 max_runs=MAX_RUNS):
+                 max_runs=MAX_RUNS,
+                 max_cost=MAX_COST):
         """
         Find shortest path using A* algorithm
         :param heuristic: heuristic used to calculate distance of 2 points
@@ -25,13 +26,16 @@ class AStarFinder(Finder):
             (optional, only if we enter huge grids and have time constrains)
             <=0 means there are no constrains and the code might run on any
             large map.
+        :param max_cost: maximum cost from the start, inclusive.
+            Defaults to unlimited. Requires non-negative step costs.
         """
         super(AStarFinder, self).__init__(
             heuristic=heuristic,
             weight=weight,
             diagonal_movement=diagonal_movement,
             time_limit=time_limit,
-            max_runs=max_runs)
+            max_runs=max_runs,
+            max_cost=max_cost)
 
         if not heuristic:
             if diagonal_movement == DiagonalMovement.never:

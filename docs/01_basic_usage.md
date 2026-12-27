@@ -86,3 +86,27 @@ path, runs = finder.find_path(start, end, grid)
 print('operations:', runs, 'path length:', len(path))
 print(grid.grid_str(path=path, start=start, end=end))
 ```
+
+## Limit the cost of a path
+
+Pass `max_cost` to `AStarFinder` or `DijkstraFinder` to limit how far the
+search can travel from the start. The limit includes cell weights and
+diagonal distances. By default the cost is unlimited.
+
+```python
+from pathfinding.core.grid import Grid
+from pathfinding.finder.a_star import AStarFinder
+
+grid = Grid(matrix=[[1, 9, 1], [1, 1, 1]])
+start, end = grid.node(0, 0), grid.node(2, 0)
+
+path, runs = AStarFinder(max_cost=4).find_path(start, end, grid)
+assert path[-1].g == 4  # four steps around the expensive cell
+
+path, runs = AStarFinder(max_cost=3).find_path(start, end, grid)
+assert path == []
+```
+
+The search skips a step if it would exceed the limit and keeps looking
+for cheaper routes. This requires non-negative step costs. A limit of zero
+still allows zero-cost steps. Use `max_runs` to limit iterations separately.

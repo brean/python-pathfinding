@@ -1,4 +1,6 @@
 import time  # for time limitation
+from math import isnan
+
 from ..core.grid import Grid
 from ..core.diagonal_movement import DiagonalMovement
 from ..core.heap import SimpleHeap
@@ -8,6 +10,8 @@ from ..core.heap import SimpleHeap
 MAX_RUNS = float('inf')
 # max. time after we until we abort the search (in seconds)
 TIME_LIMIT = float('inf')
+# inclusive limit on the accumulated cost from the start
+MAX_COST = float('inf')
 
 # used for backtrace of bi-directional A*
 BY_START = 1
@@ -35,7 +39,8 @@ class Finder:
                  diagonal_movement: int = DiagonalMovement.never,
                  weighted: bool = True,
                  time_limit: float = TIME_LIMIT,
-                 max_runs: int = MAX_RUNS):
+                 max_runs: int = MAX_RUNS,
+                 max_cost: float = MAX_COST):
         """
         Find shortest path
         :param heuristic: heuristic used to calculate distance of 2 points
@@ -50,7 +55,12 @@ class Finder:
             (optional, only if we enter huge grids and have time constrains)
             <=0 means there are no constrains and the code might run on any
             large map.
+        :param max_cost: maximum cost from the start, inclusive.
+            Defaults to unlimited. Requires non-negative step costs.
         """
+        if max_cost < 0 or isnan(max_cost):
+            raise ValueError('max_cost must be non-negative')
+        self.max_cost = max_cost
         self.time_limit = time_limit
         self.max_runs = max_runs
         self.weighted = weighted
@@ -129,6 +139,8 @@ class Finder:
         '''
         # calculate cost from current node (parent) to the next node (neighbor)
         ng = parent.g + graph.calc_cost(parent, node, self.weighted)
+        if ng > self.max_cost:
+            return
 
         if not node.opened or ng < node.g:
             node.g = ng

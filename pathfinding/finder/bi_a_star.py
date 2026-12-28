@@ -1,8 +1,43 @@
 import time
+from heapq import heappop, heappush
+from itertools import count
+from math import inf
+
 from .a_star import AStarFinder
 from .finder import BY_END, BY_START, MAX_RUNS, TIME_LIMIT
 from ..core.diagonal_movement import DiagonalMovement
-from ..core.heap import SimpleHeap
+
+
+class _Frontier:
+    """Independent labels for one direction, even after the searches meet."""
+
+    def __init__(self, root, direction):
+        self.direction = direction
+        self.queue = []
+        self.order = count()
+        # Nodes are mutable and unhashable. Grid and World return the same
+        # node objects throughout a search, even across grid connections.
+        self.cost = {}
+        self.parent = {}
+        self.push(root, None, 0, 0)
+
+    def push(self, node, parent, g, h):
+        self.cost[id(node)] = g
+        self.parent[id(node)] = parent
+        heappush(self.queue, (g + h, next(self.order), g, node))
+        # Keep the first direction's labels visible to callers. The other
+        # direction has its own cost and parent for the very same node.
+        if not node.opened or node.opened == self.direction:
+            node.opened = self.direction
+            node.parent = parent
+            node.g, node.h, node.f = g, h, g + h
+
+    def trace(self, node):
+        path = []
+        while node is not None:
+            path.append(node)
+            node = self.parent[id(node)]
+        return path
 
 
 class BiAStarFinder(AStarFinder):
@@ -52,32 +87,44 @@ class BiAStarFinder(AStarFinder):
         if start == end:
             return [start], self.runs
 
-        start_open_list = SimpleHeap(start, grid)
-        start.g = 0
-        start.f = 0
-        start.opened = BY_START
+        forward = _Frontier(start, BY_START)
+        backward = _Frontier(end, BY_END)
+        active, other = forward, backward
+        target, opposite = end, start
+        best = inf
+        meeting = None
 
-        end_open_list = SimpleHeap(end, grid)
-        end.g = 0
-        end.f = 0
-        end.opened = BY_END
+        while active.queue and other.queue:
+            # A connection is an upper bound, not a stopping condition.
+            # With admissible heuristics, either minimum f bounds the
+            # optimum from below. Stale entries can only delay this test.
+            if meeting is not None and max(active.queue[0][0],
+                                           other.queue[0][0]) >= best:
+                break
 
-        while len(start_open_list) > 0 and len(end_open_list) > 0:
+            _, _, cost, node = heappop(active.queue)
+            if cost > active.cost[id(node)]:
+                continue
             self.runs += 1
             self.keep_running()
-            path = self.check_neighbors(start, end, grid, start_open_list,
-                                        open_value=BY_START,
-                                        backtrace_by=BY_END)
-            if path:
-                return path, self.runs
+            node.closed = True
 
-            self.runs += 1
-            self.keep_running()
-            path = self.check_neighbors(end, start, grid, end_open_list,
-                                        open_value=BY_END,
-                                        backtrace_by=BY_START)
-            if path:
-                return path, self.runs
+            for neighbor in self.find_neighbors(grid, node):
+                new_cost = cost + grid.calc_cost(node, neighbor, self.weighted)
+                key = id(neighbor)
+                if new_cost >= active.cost.get(key, inf):
+                    continue
+                h = self.apply_heuristic(neighbor, target, graph=grid)
+                active.push(neighbor, node, new_cost, h)
+                candidate = new_cost + other.cost.get(key, inf)
+                if candidate < best:
+                    best = candidate
+                    meeting = neighbor
 
-        # failed to find path
-        return [], self.runs
+            active, other = other, active
+            target, opposite = opposite, target
+
+        if meeting is None:
+            return [], self.runs
+        path = forward.trace(meeting)[::-1] + backward.trace(meeting)[1:]
+        return path, self.runs
